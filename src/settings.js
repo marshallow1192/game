@@ -28,7 +28,7 @@ export function bindSettings(changePet, reset, wake, resize) {
     const button = document.createElement('button');
     const img = new Image();
     img.alt = '';
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(catArt(pet));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(catArt(pet, 'idle', true));
     button.append(img, pet.name);
     button.setAttribute('aria-pressed', String(id === settings.pet));
     button.onclick = () => {

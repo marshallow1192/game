@@ -1,3 +1,4 @@
+import {reactions} from './reactions.js';
 import {createMesh, restore} from './mesh.js';
 import {bindInput} from './input.js';
 import {simulate, press, clock, SLEEP} from './physics.js';
@@ -8,7 +9,9 @@ const canvas = document.querySelector('#scene');
 const status = document.querySelector('#status');
 const mesh = createMesh(), pointers = new Map();
 const view = renderer(canvas, mesh, pointers);
+const reaction = reactions();
 const clear = bindInput(canvas, mesh, pointers, view.hit, wake, f => {
+  reaction.touch(performance.now());
   press(mesh.nodes, f, settings);
   motion = 1;
 });
@@ -21,6 +24,7 @@ const advance = clock(() => {
 
 function reset() {
   clear();
+  reaction.reset();
   motion = 0;
   restore(mesh.nodes);
   wake();
@@ -33,19 +37,22 @@ async function changePet(key) {
   }
 }
 function wake() {
-  const label = pointers.size ? pointers.size + ' 点で操作中' : 'タッチ待機中';
-  if (status.textContent !== label) status.textContent = label;
   if (pending) return;
   pending = true;
   last = performance.now();
   requestAnimationFrame(frame);
 }
+const labels = {idle: 'なでてにゃ', happy: 'ごろごろ…', surprised: 'にゃっ！', recovering: 'ふにゃ〜'};
 function frame(now) {
   advance((now - last) / 1000);
   last = now;
-  pending = pointers.size > 0 || motion >= SLEEP;
-  if (!pending) restore(mesh.nodes);
-  view.render(pending, settings.mesh);
+  const moving = pointers.size > 0 || motion >= SLEEP;
+  const mood = reaction.update(now, pointers);
+  pending = moving || mood !== 'idle';
+  if (!moving) restore(mesh.nodes);
+  const label = labels[mood];
+  if (status.textContent !== label) status.textContent = label;
+  view.render(moving, settings.mesh, mood);
   if (pending) requestAnimationFrame(frame);
 }
 function resize() {

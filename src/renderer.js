@@ -1,4 +1,5 @@
 import {W, H, S, OX, OY, T, N} from './mesh.js';
+import {moods} from './reactions.js';
 import {PETS, catArt} from './pets.js';
 
 export function renderer(canvas, {nodes, triangles}, pointers) {
@@ -8,14 +9,32 @@ export function renderer(canvas, {nodes, triangles}, pointers) {
   const tex = texture.getContext('2d', {willReadFrequently: true});
   let ratio = 1, alpha, version = 0, visible = [];
 
+  let images, current;
+  function paint(mood) {
+    if (!images || mood === current) return;
+    tex.clearRect(0, 0, T, T);
+    tex.drawImage(images[mood], 0, 0, T, T);
+    current = mood;
+  }
+
   async function loadPet(key) {
     const token = ++version;
-    const img = new Image();
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(catArt(PETS[key]));
-    await img.decode();
+    const next = {};
+    try {
+      await Promise.all(moods.map(async mood => {
+        const img = new Image();
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(catArt(PETS[key], mood));
+        await img.decode();
+        next[mood] = img;
+      }));
+    } catch (error) {
+      if (token !== version) return false;
+      throw error;
+    }
     if (token !== version) return false;
-    tex.clearRect(0, 0, T, T);
-    tex.drawImage(img, 0, 0, T, T);
+    images = next;
+    current = null;
+    paint('idle');
     alpha = tex.getImageData(0, 0, T, T).data;
     const cells = new Uint8Array(N * N);
     for (let v = 0; v < T; v++) {
@@ -63,7 +82,8 @@ export function renderer(canvas, {nodes, triangles}, pointers) {
     ctx.restore();
   }
 
-  function render(moving, showMesh) {
+  function render(moving, showMesh, mood) {
+    paint(mood);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#81512b24';
