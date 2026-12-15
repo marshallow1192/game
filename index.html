@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>もちねこ | Soft Body Playground</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;color:#35453e;background:#f7f8f2}main{max-width:760px;margin:auto;padding:24px 14px}h1{margin:4px 0;font-size:28px}p{margin:6px 0 16px;color:#60736a;font-size:14px}.stage{position:relative;border:1px solid #dce5da;border-radius:24px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#fffdf5,#eaf1e8)}canvas{display:block;width:100%;aspect-ratio:640/550;touch-action:none;cursor:grab;user-select:none}canvas:active{cursor:grabbing}#status{position:absolute;top:14px;left:14px;pointer-events:none;background:#fff9;border-radius:16px;padding:6px 12px;font-size:12px}.panel{background:white;border:1px solid #dce5da;border-radius:18px;padding:16px;margin-top:14px}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px}label{font-size:13px}input[type=range]{display:block;width:100%;accent-color:#397c69;margin-top:10px}output{float:right;font-variant-numeric:tabular-nums}button,select{font:inherit;font-size:14px;padding:9px 12px;border:1px solid #cbd8ce;border-radius:10px;background:white;color:inherit}button{cursor:pointer}.buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}small{display:block;color:#65756c;margin-top:12px}
-</style>
+<link rel="stylesheet" href="./css/style.css">
 </head>
 <body><main>
 <h1>もちねこ</h1><p>猫を押したり、引っ張ったり。柔らかさを試せる物理のおもちゃ。</p>
@@ -16,65 +14,4 @@
 <label>弾み <output id="bounceOut">60</output><input id="bounce" type="range" min="0" max="100" value="60"></label>
 <label>変形範囲 <output id="radiusOut">55</output><input id="radius" type="range" min="0" max="100" value="55"></label>
 </div><div class="buttons"><label for="pet">猫の種類</label><select id="pet"><option value="ginger">茶トラ</option><option value="gray">灰色</option><option value="cream">クリーム</option></select><button id="reset">リセット</button><button id="mesh" aria-pressed="false">メッシュ表示</button></div><small>スマホは複数指で操作できます。画像や操作データは外部に送信しません。</small></div>
-</main><script type="module">
-const $=id=>document.getElementById(id);
-const W=640,H=550,S=480,OX=80,OY=28,N=20,STEP=S/N,T=720;
-// Pet art is isolated from the simulation. The presets share a cat silhouette.
-const PETS={
- ginger:{fur:'#f2bd79',stripe:'#c18549',belly:'#fff0d0'},
- gray:{fur:'#a9b2c4',stripe:'#79869f',belly:'#e9ecf4'},
- cream:{fur:'#e8d4b1',stripe:'#bda583',belly:'#fff7e9'}
-};
-function catArt({fur,stripe,belly}){
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500"><g stroke="#745e50" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
- <path d="M350 366 Q454 400 451 321 Q440 295 420 319 Q441 357 365 341" fill="${fur}"/>
- <ellipse cx="250" cy="332" rx="130" ry="117" fill="${fur}"/><ellipse cx="250" cy="347" rx="86" ry="87" fill="${belly}" stroke="none"/>
- <path d="M111 159 Q92 108 108 52 Q114 39 127 46 L201 105 Q250 91 299 105 L373 46 Q386 39 392 52 Q408 108 389 159 C411 186 414 228 397 261 C376 303 315 321 250 321 C185 321 124 303 103 261 C86 228 89 186 111 159Z" fill="${fur}"/>
- <path d="M123 72 Q116 107 132 143 L176 114Z M377 72 Q384 107 368 143 L324 114Z" fill="#e7a18f" stroke="none"/>
- <path d="M223 111 L233 143 M250 109 L250 142 M277 111 L267 143 M111 187 L140 195 M389 187 L360 195" fill="none" stroke="${stripe}" stroke-width="9"/>
- <ellipse cx="250" cy="246" rx="86" ry="52" fill="${belly}" stroke="none"/>
- <ellipse cx="157" cy="239" rx="24" ry="12" fill="#e9a497" stroke="none"/><ellipse cx="343" cy="239" rx="24" ry="12" fill="#e9a497" stroke="none"/>
- <path d="M165 209 Q182 189 199 209 M301 209 Q318 189 335 209" fill="none" stroke-width="7"/>
- <path d="M240 229 Q250 223 260 229 Q258 239 250 240 Q242 239 240 229Z" fill="#bf7b79" stroke-width="3"/>
- <path d="M250 240 V250 Q240 265 227 253 M250 250 Q260 265 273 253 M130 241 L85 232 M130 255 L84 264 M370 241 L415 232 M370 255 L416 264" fill="none" stroke-width="3"/>
- <ellipse cx="177" cy="411" rx="45" ry="29" fill="${fur}"/><ellipse cx="323" cy="411" rx="45" ry="29" fill="${fur}"/>
- </g></svg>`;
-}
-const canvas=$('scene'),ctx=canvas.getContext('2d'),texture=document.createElement('canvas');
-texture.width=texture.height=T;const tex=texture.getContext('2d',{willReadFrequently:true});
-const nodes=[],triangles=[],pointers=new Map();
-const settings={soft:.7,bounce:.6,radius:.55};
-let ratio=1,ready=false,alpha=null,showMesh=false,awake=true,version=0;
-for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)nodes.push({x:OX+i*STEP,y:OY+j*STEP,u:i/N*T,v:j/N*T,dx:0,dy:0,vx:0,vy:0});
-for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;triangles.push([a,b,c],[b,d,c]);}
-function status(){$('status').textContent=pointers.size?pointers.size+' 点で操作中':'タッチ待機中';}
-function reset(){for(const id of pointers.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);pointers.clear();for(const n of nodes)n.dx=n.dy=n.vx=n.vy=0;awake=true;status();}
-function loadPet(key){const v=++version,img=new Image();img.onload=()=>{if(v!==version)return;tex.clearRect(0,0,T,T);tex.drawImage(img,0,0,T,T);alpha=tex.getImageData(0,0,T,T).data;ready=true;reset();};img.onerror=()=>{$('status').textContent='猫の画像を読み込めませんでした';};img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(catArt(PETS[key]));}
-function resize(){const r=canvas.getBoundingClientRect();ratio=Math.max(.1,Math.min(devicePixelRatio||1,1.75)*r.width/W);canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);awake=true;}
-new ResizeObserver(resize).observe(canvas);resize();loadPet('ginger');
-$('pet').onchange=e=>loadPet(e.target.value);$('reset').onclick=reset;
-$('mesh').onclick=()=>{showMesh=!showMesh;$('mesh').setAttribute('aria-pressed',String(showMesh));$('mesh').textContent=showMesh?'メッシュを隠す':'メッシュ表示';awake=true;};
-for(const key of Object.keys(settings))$(key).oninput=e=>{settings[key]=Number(e.target.value)/100;$(key+'Out').value=e.target.value;awake=true;};
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};}
-function hit(p){if(!ready)return false;const i=clamp(Math.round((p.x-OX)/STEP),0,N),j=clamp(Math.round((p.y-OY)/STEP),0,N),n=nodes[j*(N+1)+i];const u=Math.floor((p.x-n.dx-OX)/S*T),v=Math.floor((p.y-n.dy-OY)/S*T);return u>=0&&u<T&&v>=0&&v<T&&alpha[(v*T+u)*4+3]>24;}
-canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;const p=point(e);if(!hit(p))return;e.preventDefault();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{ax:p.x,ay:p.y,x:p.x,y:p.y});status();awake=true;});
-canvas.addEventListener('pointermove',e=>{const f=pointers.get(e.pointerId);if(f){Object.assign(f,point(e));awake=true;}});
-for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{if(pointers.delete(e.pointerId)){status();awake=true;}});
-window.addEventListener('blur',()=>{pointers.clear();status();awake=true;});
-function simulate(dt){const r=48+settings.radius*112,k=38+(1-settings.soft)*95,damp=6+(1-settings.bounce)*15;let motion=0;
-for(const n of nodes){let tx=0,ty=0;for(const f of pointers.values()){const x=n.x-f.ax,y=n.y-f.ay,w=Math.exp(-(x*x+y*y)/(r*r*.68)),pull=.25+settings.soft*.85,press=.12+settings.soft*.30;tx+=w*(clamp(f.x-f.ax,-145,145)*pull-x*press);ty+=w*(clamp(f.y-f.ay,-145,145)*pull-y*press);}
-tx=clamp(tx,-80,80);ty=clamp(ty,-80,80);n.vx+=(k*(tx-n.dx)-damp*n.vx)*dt;n.vy+=(k*(ty-n.dy)-damp*n.vy)*dt;n.dx+=n.vx*dt;n.dy+=n.vy*dt;motion=Math.max(motion,Math.abs(n.dx),Math.abs(n.dy),Math.abs(n.vx)*.1,Math.abs(n.vy)*.1);}
-return motion;}
-function drawTriangle(a,b,c){const x0=a.x+a.dx,y0=a.y+a.dy,x1=b.x+b.dx,y1=b.y+b.dy,x2=c.x+c.dx,y2=c.y+c.dy;const du1=b.u-a.u,dv1=b.v-a.v,du2=c.u-a.u,dv2=c.v-a.v,det=du1*dv2-du2*dv1;
-const A=((x1-x0)*dv2-(x2-x0)*dv1)/det,B=((y1-y0)*dv2-(y2-y0)*dv1)/det,C=(du1*(x2-x0)-du2*(x1-x0))/det,D=(du1*(y2-y0)-du2*(y1-y0))/det;
-const cx=(x0+x1+x2)/3,cy=(y0+y1+y2)/3;
-function edge(x,y){const d=Math.hypot(x-cx,y-cy)||1;return[x+(x-cx)*.5/d,y+(y-cy)*.5/d];}
-ctx.save();ctx.beginPath();ctx.moveTo(...edge(x0,y0));ctx.lineTo(...edge(x1,y1));ctx.lineTo(...edge(x2,y2));ctx.closePath();ctx.clip();ctx.transform(A,B,C,D,x0-A*a.u-C*a.v,y0-B*a.u-D*a.v);ctx.drawImage(texture,0,0);ctx.restore();}
-function render(motion){ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,W,H);ctx.fillStyle='#34453218';ctx.beginPath();ctx.ellipse(W/2,455,155,18,0,0,Math.PI*2);ctx.fill();
-if(ready){if(motion<.12&&!pointers.size)ctx.drawImage(texture,OX,OY,S,S);else for(const [a,b,c] of triangles)drawTriangle(nodes[a],nodes[b],nodes[c]);}
-if(showMesh){ctx.strokeStyle='#397c6966';ctx.lineWidth=.7;ctx.beginPath();for(const t of triangles){const [a,b,c]=t.map(i=>nodes[i]);ctx.moveTo(a.x+a.dx,a.y+a.dy);ctx.lineTo(b.x+b.dx,b.y+b.dy);ctx.lineTo(c.x+c.dx,c.y+c.dy);ctx.closePath();}ctx.stroke();}
-for(const f of pointers.values()){ctx.strokeStyle='#ffffffdd';ctx.lineWidth=2;ctx.beginPath();ctx.arc(f.x,f.y,13,0,Math.PI*2);ctx.stroke();}}
-let last=performance.now();
-function frame(now){const dt=clamp((now-last)/1000,0,.035);last=now;if(awake||pointers.size){let motion=0;const steps=Math.max(1,Math.ceil(dt/.008));for(let i=0;i<steps;i++)motion=simulate(dt/steps);if(motion<.12&&!pointers.size){for(const n of nodes)n.dx=n.dy=n.vx=n.vy=0;awake=false;}render(motion);}requestAnimationFrame(frame);}requestAnimationFrame(frame);
-</script></body></html>
+</main><script type="module" src="./src/main.js"></script></body></html>

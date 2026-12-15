@@ -1,0 +1,20 @@
+
+*{box-sizing:border-box}
+body{margin:0;font:16px system-ui,sans-serif;color:#35453e;background:#f7f8f2}
+main{max-width:760px;margin:auto;padding:24px 14px}
+h1{margin:4px 0;font-size:28px}
+p{margin:6px 0 16px;color:#60736a;font-size:14px}
+.stage{position:relative;border:1px solid #dce5da;border-radius:24px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#fffdf5,#eaf1e8)}
+canvas{display:block;width:100%;aspect-ratio:640/550;touch-action:none;cursor:grab;user-select:none}
+canvas:active{cursor:grabbing}
+#status{position:absolute;top:14px;left:14px;pointer-events:none;background:#fff9;border-radius:16px;padding:6px 12px;font-size:12px}
+.panel{background:white;border:1px solid #dce5da;border-radius:18px;padding:16px;margin-top:14px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px}
+label{font-size:13px}
+input[type=range]{display:block;width:100%;accent-color:#397c69;margin-top:10px}
+output{float:right;font-variant-numeric:tabular-nums}
+button,select{font:inherit;font-size:14px;padding:9px 12px;border:1px solid #cbd8ce;border-radius:10px;background:white;color:inherit}
+button{cursor:pointer}
+.buttons{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}
+small{display:block;color:#65756c;margin-top:12px}
+
