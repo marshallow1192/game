@@ -1,3 +1,4 @@
+import {rasterize} from './raster.js';
 import {W, H, S, OX, OY, T, N} from './mesh.js';
 import {moods} from './reactions.js';
 import {PETS, catArt} from './pets.js';
@@ -9,11 +10,12 @@ export function renderer(canvas, {nodes, triangles}, pointers) {
   const tex = texture.getContext('2d', {willReadFrequently: true});
   let ratio = 1, alpha, version = 0, visible = [];
 
-  let images, current;
+  let images, current, pixels, output;
   function paint(mood) {
     if (!images || mood === current) return;
     tex.clearRect(0, 0, T, T);
     tex.drawImage(images[mood], 0, 0, T, T);
+    pixels = tex.getImageData(0, 0, T, T).data;
     current = mood;
   }
 
@@ -35,7 +37,7 @@ export function renderer(canvas, {nodes, triangles}, pointers) {
     images = next;
     current = null;
     paint('idle');
-    alpha = tex.getImageData(0, 0, T, T).data;
+    alpha = pixels;
     const cells = new Uint8Array(N * N);
     for (let v = 0; v < T; v++) {
       for (let u = 0; u < T; u++) {
@@ -55,43 +57,25 @@ export function renderer(canvas, {nodes, triangles}, pointers) {
     ratio = Math.max(.1, Math.min(devicePixelRatio || 1, maxDpr) * width / W);
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
-  }
-
-  function triangle(a, b, c) {
-    const x = a.x + a.dx, y = a.y + a.dy;
-    const bx = b.x + b.dx, by = b.y + b.dy, cx = c.x + c.dx, cy = c.y + c.dy;
-    const du = b.u - a.u, dv = b.v - a.v, eu = c.u - a.u, ev = c.v - a.v;
-    const det = du * ev - dv * eu;
-    const A = ((bx-x)*ev - (cx-x)*dv) / det, B = ((by-y)*ev - (cy-y)*dv) / det;
-    const C = (du*(cx-x) - eu*(bx-x)) / det, D = (du*(cy-y) - eu*(by-y)) / det;
-    // Expand the clip by a fraction of a device pixel around its incenter.
-    const p = Math.hypot(bx-cx, by-cy), q = Math.hypot(cx-x, cy-y), r = Math.hypot(bx-x, by-y);
-    const pad = .68 / (ratio * ((bx-x)*(cy-y) - (cx-x)*(by-y)));
-    const s = 1 + (p+q+r)*pad;
-    const ox = (x*p+bx*q+cx*r)*pad, oy = (y*p+by*q+cy*r)*pad;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x*s-ox, y*s-oy);
-    ctx.lineTo(bx*s-ox, by*s-oy);
-    ctx.lineTo(cx*s-ox, cy*s-oy);
-    ctx.closePath();
-    ctx.clip();
-    ctx.transform(A, B, C, D, x-A*a.u-C*a.v, y-B*a.u-D*a.v);
-    const u = Math.min(a.u,b.u,c.u)-4, v = Math.min(a.v,b.v,c.v)-4, size = T/N+8;
-    ctx.drawImage(texture, u,v,size,size, u,v,size,size);
-    ctx.restore();
+    output = ctx.createImageData(canvas.width, canvas.height);
   }
 
   function render(moving, showMesh, mood) {
     paint(mood);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    if (moving && pixels) {
+      rasterize(output, pixels, ratio, nodes, visible);
+      ctx.putImageData(output, 0, 0);
+    } else {
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(texture, OX, OY, S, S);
+    }
+    ctx.globalCompositeOperation = 'destination-over';
     ctx.fillStyle = '#81512b24';
     ctx.beginPath();
     ctx.ellipse(W/2, 455, 155, 18, 0, 0, Math.PI*2);
     ctx.fill();
-    if (!moving) ctx.drawImage(texture, OX, OY, S, S);
-    else for (const [a,b,c] of visible) triangle(nodes[a], nodes[b], nodes[c]);
+    ctx.globalCompositeOperation = 'source-over';
     if (showMesh) {
       ctx.strokeStyle = '#397c6966';
       ctx.lineWidth = .7;
