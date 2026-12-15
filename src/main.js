@@ -1,3 +1,4 @@
+import {quality} from './quality.js';
 import {bindFeedback} from './feedback.js';
 import {reactions} from './reactions.js';
 import {createMesh, restore} from './mesh.js';
@@ -11,6 +12,7 @@ const status = document.querySelector('#status');
 const mesh = createMesh(), pointers = new Map();
 const view = renderer(canvas, mesh, pointers);
 const reaction = reactions();
+const resolution = quality();
 const feedback = bindFeedback(window, document.querySelector('#sound'), document.querySelector('#haptic'));
 const clear = bindInput(canvas, mesh, pointers, view.hit, wake, f => {
   feedback();
@@ -47,7 +49,8 @@ function wake() {
 }
 const labels = {idle: 'なでてにゃ', happy: 'ごろごろ…', surprised: 'にゃっ！', recovering: 'ふにゃ〜'};
 function frame(now) {
-  advance((now - last) / 1000);
+  const elapsed = now - last;
+  advance(elapsed / 1000);
   last = now;
   const moving = pointers.size > 0 || motion >= SLEEP;
   const mood = reaction.update(now, pointers);
@@ -55,11 +58,12 @@ function frame(now) {
   if (!moving) restore(mesh.nodes);
   const label = labels[mood];
   if (status.textContent !== label) status.textContent = label;
-  view.render(moving, settings.mesh, mood);
+  view.render(moving, settings.mesh, mood, resolution.sample(elapsed, moving, settings.light));
   if (pending) requestAnimationFrame(frame);
 }
 function resize() {
   clear();
+  resolution.reset();
   view.resize(settings.light ? 1 : 1.75);
   wake();
 }

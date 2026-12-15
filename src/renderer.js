@@ -52,15 +52,18 @@ export function renderer(canvas, {nodes, triangles}, pointers) {
     return alpha && alpha[(Math.floor(v)*T + Math.floor(u))*4 + 3] > 24;
   }
 
-  function resize(maxDpr = 1.75) {
-    const width = canvas.getBoundingClientRect().width;
+  let width = 0;
+  function resize(maxDpr = 1.75, measure = true) {
+    if (measure) width = canvas.getBoundingClientRect().width;
     ratio = Math.max(.1, Math.min(devicePixelRatio || 1, maxDpr) * width / W);
+    if (output && canvas.width === Math.round(W * ratio) && canvas.height === Math.round(H * ratio)) return;
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
     output = ctx.createImageData(canvas.width, canvas.height);
   }
 
-  function render(moving, showMesh, mood) {
+  function render(moving, showMesh, mood, maxDpr) {
+    resize(maxDpr, !width);
     paint(mood);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (moving && pixels) {
