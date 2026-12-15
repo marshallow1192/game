@@ -12,7 +12,7 @@ const clear = bindInput(canvas, mesh, pointers, view.hit, wake, f => {
   press(mesh.nodes, f, settings);
   motion = 1;
 });
-const settings = bindSettings(changePet, reset, wake);
+const settings = bindSettings(changePet, reset, wake, resize);
 let last = 0, pending = false, motion = 0;
 const advance = clock(() => {
   motion = simulate(mesh.nodes, pointers, settings);
@@ -48,12 +48,13 @@ function frame(now) {
   view.render(pending, settings.mesh);
   if (pending) requestAnimationFrame(frame);
 }
-new ResizeObserver(() => {
+function resize() {
   clear();
-  view.resize();
+  view.resize(settings.light ? 1 : 1.75);
   wake();
-}).observe(canvas);
+}
+new ResizeObserver(resize).observe(canvas);
 window.addEventListener('blur', clear);
 window.addEventListener('pagehide', reset);
 document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
-changePet('ginger');
+changePet(settings.pet);

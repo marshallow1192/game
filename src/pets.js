@@ -1,7 +1,7 @@
 export const PETS={
- ginger:{fur:'#f2bd79',stripe:'#c18549',belly:'#fff0d0'},
- gray:{fur:'#a9b2c4',stripe:'#79869f',belly:'#e9ecf4'},
- cream:{fur:'#e8d4b1',stripe:'#bda583',belly:'#fff7e9'}
+ ginger:{name:'茶トラ',fur:'#f2bd79',stripe:'#c18549',belly:'#fff0d0'},
+ gray:{name:'グレー',fur:'#a9b2c4',stripe:'#79869f',belly:'#e9ecf4'},
+ cream:{name:'クリーム',fur:'#e8d4b1',stripe:'#bda583',belly:'#fff7e9'}
 };
 export function catArt({fur,stripe,belly}){
  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500"><g stroke="#745e50" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">

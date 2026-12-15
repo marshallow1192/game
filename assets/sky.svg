@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" xmlns:xlink="http://www.w3.org/1999/xlink">
+  <g fill="#fffdf4">
+    <path id="cloud" d="M-30 147Q-35 105 16 103C17 66 80 53 96 100Q142 83 153 119Q206 118 207 147Z"/>
+    <use xlink:href="#cloud" transform="translate(790 103) scale(.8)"/>
+    <use xlink:href="#cloud" transform="translate(279 26) scale(.34)"/>
+  </g>
+  <g fill="#ffdb7e" stroke="#ffdb7e" stroke-width="7" stroke-linecap="round" transform="translate(858 94)">
+    <circle r="37"/><path d="M0 -54v-10M0 54v10M54 0h10M-54 0h-10M38 38l7 7M-38 38l-7 7M38-38l7-7M-38-38l-7-7"/>
+  </g>
+  <g fill="none" stroke="#86b9b5" stroke-width="4" stroke-linecap="round">
+    <path d="M210 172q11 -1 16 9q5 -13 17 -12M244 145q8 -1 12 7q3 -9 12 -9"/>
+  </g>
+  <defs><g id="flower">
+    <path d="M0 6V38Q-20 36 -20 21Q-9 19 0 34Q5 21 18 20Q15 36 0 38" fill="#89bd79" stroke="#89bd79" stroke-width="3"/>
+    <path fill="#fffdf7" d="M-7-8C-12-29 12-29 7-8C28-18 32 6 11 4C28 20 4 29 0 11C-7 32-27 17-11 4C-35 4-25-19-7-8"/>
+    <circle r="7" fill="#ffbe55"/>
+  </g>
+  </defs><use xlink:href="#flower" transform="translate(191 354) rotate(-14)"/>
+  <use xlink:href="#flower" transform="translate(234 369) rotate(14) scale(.62)"/>
+  <use xlink:href="#flower" transform="translate(844 415) rotate(12) scale(.92)"/>
+  <use xlink:href="#flower" transform="translate(78 456) rotate(-6) scale(.6)"/>
+</svg>

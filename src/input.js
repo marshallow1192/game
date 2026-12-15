@@ -10,7 +10,7 @@ export function bindInput(canvas, mesh, pointers, hit, wake, onPress = () => {})
   const position = e => point(e, canvas.getBoundingClientRect());
   function end(id) {
     if (!pointers.delete(id)) return;
-    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    if (id !== 'keyboard' && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     wake();
   }
   function clear() {
@@ -39,5 +39,19 @@ export function bindInput(canvas, mesh, pointers, hit, wake, onPress = () => {})
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(type, e => end(e.pointerId));
   }
+  const keys = {ArrowLeft: [-85, 0], ArrowRight: [85, 0], ArrowUp: [0, -85],
+    ArrowDown: [0, 85], Enter: [0, 0], ' ': [0, 0]};
+  canvas.addEventListener('keydown', e => {
+    if (!Object.hasOwn(keys, e.key)) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    const [dx, dy] = keys[e.key];
+    const finger = {ax: 320, ay: 250, x: 320 + dx, y: 250 + dy};
+    pointers.set('keyboard', finger);
+    onPress(finger);
+    wake();
+  });
+  canvas.addEventListener('keyup', e => { if (Object.hasOwn(keys, e.key)) end('keyboard'); });
+  canvas.addEventListener('blur', () => end('keyboard'));
   return clear;
 }
