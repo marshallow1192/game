@@ -109,6 +109,8 @@ dialog::backdrop { background: #3e302955 }
 dialog h2 { font-size: 20px; margin-bottom: 10px }
 dialog label { min-height: 44px; gap: 10px; cursor: pointer }
 dialog input { width: 22px; height: 22px; accent-color: #bf5b32 }
+dialog label:has(:disabled) { color: #766961 }
+dialog label:has(:disabled)::after { content: "非対応"; font-size: 12px }
 dialog p { font-size: 14px; margin: 12px 0 20px }
 dialog button { width: 100% }
 @media (max-width: 860px) {

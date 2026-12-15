@@ -1,3 +1,4 @@
+import {bindFeedback} from './feedback.js';
 import {reactions} from './reactions.js';
 import {createMesh, restore} from './mesh.js';
 import {bindInput} from './input.js';
@@ -10,7 +11,9 @@ const status = document.querySelector('#status');
 const mesh = createMesh(), pointers = new Map();
 const view = renderer(canvas, mesh, pointers);
 const reaction = reactions();
+const feedback = bindFeedback(window, document.querySelector('#sound'), document.querySelector('#haptic'));
 const clear = bindInput(canvas, mesh, pointers, view.hit, wake, f => {
+  feedback();
   reaction.touch(performance.now());
   press(mesh.nodes, f, settings);
   motion = 1;
