@@ -1,6 +1,6 @@
-import {createMesh, restore, clamp} from './mesh.js';
+import {createMesh, restore} from './mesh.js';
 import {bindInput} from './input.js';
-import {simulate} from './physics.js';
+import {simulate, press, clock, SLEEP} from './physics.js';
 import {renderer} from './renderer.js';
 import {bindSettings} from './settings.js';
 
@@ -8,12 +8,20 @@ const canvas = document.querySelector('#scene');
 const status = document.querySelector('#status');
 const mesh = createMesh(), pointers = new Map();
 const view = renderer(canvas, mesh, pointers);
-const clear = bindInput(canvas, mesh, pointers, view.hit, wake);
+const clear = bindInput(canvas, mesh, pointers, view.hit, wake, f => {
+  press(mesh.nodes, f, settings);
+  motion = 1;
+});
 const settings = bindSettings(changePet, reset, wake);
-let last = 0, pending = false;
+let last = 0, pending = false, motion = 0;
+const advance = clock(() => {
+  motion = simulate(mesh.nodes, pointers, settings);
+  if (motion === null) reset();
+});
 
 function reset() {
   clear();
+  motion = 0;
   restore(mesh.nodes);
   wake();
 }
@@ -33,14 +41,11 @@ function wake() {
   requestAnimationFrame(frame);
 }
 function frame(now) {
-  const dt = clamp((now - last) / 1000, 0, .035);
+  advance((now - last) / 1000);
   last = now;
-  const steps = Math.max(1, Math.ceil(dt / .008));
-  let motion = 0;
-  for (let i = 0; i < steps; i++) motion = simulate(mesh.nodes, pointers, settings, dt / steps);
-  pending = pointers.size > 0 || motion >= .12;
+  pending = pointers.size > 0 || motion >= SLEEP;
   if (!pending) restore(mesh.nodes);
-  view.render(motion, settings.mesh);
+  view.render(pending, settings.mesh);
   if (pending) requestAnimationFrame(frame);
 }
 new ResizeObserver(() => {

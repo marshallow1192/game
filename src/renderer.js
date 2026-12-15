@@ -1,71 +1,97 @@
-import {W,H,S,OX,OY,T} from './mesh.js'
-import {PETS, catArt} from './pets.js'
-export function renderer(canvas,{nodes,triangles},pointers) {
-const ctx=canvas.getContext('2d'),texture=document.createElement('canvas');
-texture.width=texture.height=T;
-const tex=texture.getContext('2d',{willReadFrequently:true});
-let ratio=1,alpha=null,version=0,ready=false;
-async function loadPet(key) {
-  const v=++version, img=new Image();
-  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(catArt(PETS[key]));
-  await img.decode();
-  if(v!==version) return false;
-  tex.clearRect(0,0,T,T);
-  tex.drawImage(img,0,0,T,T);
-  alpha=tex.getImageData(0,0,T,T).data;
-  ready=true;
-  return true;
-}
-function hit({u,v}) {
-  return ready && alpha[(Math.floor(v)*T+Math.floor(u))*4+3]>24;
-}
-function resize(){const r=canvas.getBoundingClientRect();ratio=Math.max(.1,Math.min(devicePixelRatio||1,1.75)*r.width/W);canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);}
-function drawTriangle(a,b,c){const x0=a.x+a.dx,y0=a.y+a.dy,x1=b.x+b.dx,y1=b.y+b.dy,x2=c.x+c.dx,y2=c.y+c.dy;
-const du1=b.u-a.u,dv1=b.v-a.v,du2=c.u-a.u,dv2=c.v-a.v,det=du1*dv2-du2*dv1;
+import {W, H, S, OX, OY, T, N} from './mesh.js';
+import {PETS, catArt} from './pets.js';
 
-const A=((x1-x0)*dv2-(x2-x0)*dv1)/det,B=((y1-y0)*dv2-(y2-y0)*dv1)/det,C=(du1*(x2-x0)-du2*(x1-x0))/det,D=(du1*(y2-y0)-du2*(y1-y0))/det;
+export function renderer(canvas, {nodes, triangles}, pointers) {
+  const ctx = canvas.getContext('2d');
+  const texture = document.createElement('canvas');
+  texture.width = texture.height = T;
+  const tex = texture.getContext('2d', {willReadFrequently: true});
+  let ratio = 1, alpha, version = 0, visible = [];
 
-const cx=(x0+x1+x2)/3,cy=(y0+y1+y2)/3;
+  async function loadPet(key) {
+    const token = ++version;
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(catArt(PETS[key]));
+    await img.decode();
+    if (token !== version) return false;
+    tex.clearRect(0, 0, T, T);
+    tex.drawImage(img, 0, 0, T, T);
+    alpha = tex.getImageData(0, 0, T, T).data;
+    const cells = new Uint8Array(N * N);
+    for (let v = 0; v < T; v++) {
+      for (let u = 0; u < T; u++) {
+        if (alpha[4 * (v*T + u) + 3]) cells[Math.floor(v*N/T)*N + Math.floor(u*N/T)] = 1;
+      }
+    }
+    visible = triangles.filter((_, i) => cells[i >> 1]);
+    return true;
+  }
 
-function edge(x,y){const d=Math.hypot(x-cx,y-cy)||1;
-return[x+(x-cx)*.5/d,y+(y-cy)*.5/d];
-}
-ctx.save();
-ctx.beginPath();
-ctx.moveTo(...edge(x0,y0));
-ctx.lineTo(...edge(x1,y1));
-ctx.lineTo(...edge(x2,y2));
-ctx.closePath();
-ctx.clip();
-ctx.transform(A,B,C,D,x0-A*a.u-C*a.v,y0-B*a.u-D*a.v);
-ctx.drawImage(texture,0,0);
-ctx.restore();
-}
-function render(motion,showMesh){ctx.setTransform(ratio,0,0,ratio,0,0);
-ctx.clearRect(0,0,W,H);
-ctx.fillStyle='#34453218';
-ctx.beginPath();
-ctx.ellipse(W/2,455,155,18,0,0,Math.PI*2);
-ctx.fill();
+  function hit({u, v}) {
+    return alpha && alpha[(Math.floor(v)*T + Math.floor(u))*4 + 3] > 24;
+  }
 
-if(ready){if(motion<.12&&!pointers.size)ctx.drawImage(texture,OX,OY,S,S);
-else for(const [a,b,c] of triangles)drawTriangle(nodes[a],nodes[b],nodes[c]);
-}
-if(showMesh){ctx.strokeStyle='#397c6966';
-ctx.lineWidth=.7;
-ctx.beginPath();
-for(const t of triangles){const [a,b,c]=t.map(i=>nodes[i]);
-ctx.moveTo(a.x+a.dx,a.y+a.dy);
-ctx.lineTo(b.x+b.dx,b.y+b.dy);
-ctx.lineTo(c.x+c.dx,c.y+c.dy);
-ctx.closePath();
-}ctx.stroke();
-}
-for(const f of pointers.values()){ctx.strokeStyle='#ffffffdd';
-ctx.lineWidth=2;
-ctx.beginPath();
-ctx.arc(f.x,f.y,13,0,Math.PI*2);
-ctx.stroke();
-}}
-return {render,resize,loadPet,hit};
+  function resize(maxDpr = 1.75) {
+    const width = canvas.getBoundingClientRect().width;
+    ratio = Math.max(.1, Math.min(devicePixelRatio || 1, maxDpr) * width / W);
+    canvas.width = Math.round(W * ratio);
+    canvas.height = Math.round(H * ratio);
+  }
+
+  function triangle(a, b, c) {
+    const x = a.x + a.dx, y = a.y + a.dy;
+    const bx = b.x + b.dx, by = b.y + b.dy, cx = c.x + c.dx, cy = c.y + c.dy;
+    const du = b.u - a.u, dv = b.v - a.v, eu = c.u - a.u, ev = c.v - a.v;
+    const det = du * ev - dv * eu;
+    const A = ((bx-x)*ev - (cx-x)*dv) / det, B = ((by-y)*ev - (cy-y)*dv) / det;
+    const C = (du*(cx-x) - eu*(bx-x)) / det, D = (du*(cy-y) - eu*(by-y)) / det;
+    // Expand the clip by a fraction of a device pixel around its incenter.
+    const p = Math.hypot(bx-cx, by-cy), q = Math.hypot(cx-x, cy-y), r = Math.hypot(bx-x, by-y);
+    const pad = .68 / (ratio * ((bx-x)*(cy-y) - (cx-x)*(by-y)));
+    const s = 1 + (p+q+r)*pad;
+    const ox = (x*p+bx*q+cx*r)*pad, oy = (y*p+by*q+cy*r)*pad;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x*s-ox, y*s-oy);
+    ctx.lineTo(bx*s-ox, by*s-oy);
+    ctx.lineTo(cx*s-ox, cy*s-oy);
+    ctx.closePath();
+    ctx.clip();
+    ctx.transform(A, B, C, D, x-A*a.u-C*a.v, y-B*a.u-D*a.v);
+    const u = Math.min(a.u,b.u,c.u)-4, v = Math.min(a.v,b.v,c.v)-4, size = T/N+8;
+    ctx.drawImage(texture, u,v,size,size, u,v,size,size);
+    ctx.restore();
+  }
+
+  function render(moving, showMesh) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#81512b24';
+    ctx.beginPath();
+    ctx.ellipse(W/2, 455, 155, 18, 0, 0, Math.PI*2);
+    ctx.fill();
+    if (!moving) ctx.drawImage(texture, OX, OY, S, S);
+    else for (const [a,b,c] of visible) triangle(nodes[a], nodes[b], nodes[c]);
+    if (showMesh) {
+      ctx.strokeStyle = '#397c6966';
+      ctx.lineWidth = .7;
+      ctx.beginPath();
+      for (const [i,j,k] of triangles) {
+        const a = nodes[i], b = nodes[j], c = nodes[k];
+        ctx.moveTo(a.x + a.dx, a.y + a.dy);
+        ctx.lineTo(b.x + b.dx, b.y + b.dy);
+        ctx.lineTo(c.x + c.dx, c.y + c.dy);
+        ctx.closePath();
+      }
+      ctx.stroke();
+    }
+    for (const f of pointers.values()) {
+      ctx.strokeStyle = '#ffffffdd';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 13, 0, Math.PI*2);
+      ctx.stroke();
+    }
+  }
+  return {render, resize, loadPet, hit};
 }

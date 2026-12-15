@@ -43,3 +43,29 @@ export function locate({nodes, triangles}, {x, y}) {
   }
   return null;
 }
+
+// Signed double area divided by its rest value. Both triangles use the same winding.
+export function minArea(nodes) {
+  let min = Infinity;
+  for (let row = 0; row < N; row++) {
+    for (let i = row * (N + 1), end = i + N; i < end; i++) {
+      const a = nodes[i], b = nodes[i + 1], c = nodes[i + N + 1], d = nodes[i + N + 2];
+      min = Math.min(min,
+        (STEP + b.dx - a.dx) * (STEP + c.dy - a.dy) - (b.dy - a.dy) * (c.dx - a.dx),
+        (STEP + d.dx - c.dx) * (STEP + d.dy - b.dy) - (d.dy - c.dy) * (d.dx - b.dx));
+    }
+  }
+  return min / (STEP * STEP);
+}
+
+// A conservative fallback when several fingers compress one cell too far.
+export function protectShape(nodes) {
+  while (minArea(nodes) < .18) {
+    for (const n of nodes) {
+      n.dx *= .94;
+      n.dy *= .94;
+      n.vx *= .65;
+      n.vy *= .65;
+    }
+  }
+}
